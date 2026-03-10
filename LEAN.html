@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lean 4.0 - Relatório Interativo Empresa</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body { font-family: Arial,sans-serif; background:#e0f7fa; margin:0; padding:0; }
+h1,h2,h3 { text-align:center; color:#00796b; margin:5px 0; }
+
+.container { max-width:1000px; margin:10px auto; background:#fff; padding:15px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,0.15);}
+
+input, button { font-size:14px }
+button { cursor:pointer; transition:0.3s; }
+button:hover { opacity:0.9; }
+
+.hidden { display:none; }
+
+.checkout-box { max-width:400px; margin:20px auto; background:#fff; padding:15px; border-radius:10px; box-shadow:0 4px 15px rgba(0,0,0,0.2);}
+
+label { display:block; margin-top:5px; color:#004d40; }
+
+input[type="text"] { width:100%; padding:6px; margin-top:3px; border-radius:5px; border:1px solid #b2dfdb; }
+
+button { background:#00796b; color:#fff; padding:8px; border:none; border-radius:5px; margin-top:10px; width:100%; }
+
+.grupo { margin-bottom:10px; padding:10px; border:1px solid #004d40; border-radius:8px; background:#b2dfdb; }
+
+.grupo h3 { margin-bottom:5px; font-size:16px; }
+
+.pergunta { margin-bottom:5px; font-size:13px; }
+
+.opcoes label { background:#80cbc4; padding:3px 6px; margin-right:3px; border-radius:4px; cursor:pointer; display:inline-block; font-size:13px; }
+
+.opcoes label:hover { background:#4db6ac; }
+
+.explicacao { background:#b2dfdb; padding:3px; border-radius:4px; margin-top:2px; font-size:12px; }
+
+.vermelho { background:#ffcccc; padding:5px; border-radius:4px; margin-bottom:4px; }
+
+.amarelo { background:#fff3cd; padding:5px; border-radius:4px; margin-bottom:4px; }
+
+.verde { background:#d4edda; padding:5px; border-radius:4px; margin-bottom:4px; }
+
+table { width:100%; border-collapse:collapse; margin-top:5px; font-size:12px; }
+
+th,td { border:1px solid #004d40; padding:3px; text-align:left; }
+
+th { background:#00796b; color:#fff; }
+</style>
+</head>
+
+<body>
+
+<div id="checkoutSection" class="checkout-box">
+<h1>Identificação da Empresa</h1>
+
+<label>Nome da Empresa:</label>
+<input type="text" id="empresaNome">
+
+<label>CNPJ:</label>
+<input type="text" id="empresaCNPJ">
+
+<label>Responsável:</label>
+<input type="text" id="empresaResponsavel">
+
+<button onclick="confirmarCheckout()">Confirmar</button>
+</div>
+
+
+<div id="questionarioSection" class="container hidden">
+
+<h1>Avaliação de Maturidade Lean 4.0</h1>
+<p style="text-align:center;">Escala de 1 (Discordo Totalmente) a 5 (Concordo Totalmente)</p>
+
+<form id="leanForm"></form>
+
+<button onclick="finalizarQuestionario()">Finalizar e Gerar Relatório</button>
+
+</div>
+
+
+<div id="relatorioSection" class="container hidden">
+
+<h1>Relatório Lean 4.0</h1>
+
+<div id="relatorioContainer"></div>
+
+<button onclick="baixarPDF()">Baixar Relatório em PDF</button>
+<button onclick="baixarTXT()">Baixar Relatório em TXT</button>
+
+</div>
+
+
+<script>
+
+let empresaInfo={};
+
+function confirmarCheckout(){
+
+const nome=document.getElementById('empresaNome').value.trim();
+const cnpj=document.getElementById('empresaCNPJ').value.trim();
+const responsavel=document.getElementById('empresaResponsavel').value.trim();
+
+if(!nome||!cnpj||!responsavel){ alert('Preencha todos os campos'); return;}
+
+empresaInfo={nome,cnpj,responsavel};
+
+document.getElementById('checkoutSection').classList.add('hidden');
+document.getElementById('questionarioSection').classList.remove('hidden');
+
+gerarQuestionario();
+
+}
+
+
+const grupos=[
+
+{nome:"Grupo 1: Processo de Produção",peso:1,perguntas:[
+
+{q:"O processo de produção é encadeado, ou seja, cada setor processa somente a peça necessária para o próximo, pouco antes que este precise dela (One-piece-flow)",exp:"Avalia se a produção flui de forma contínua."},
+
+{q:"Os equipamentos estão organizados e rotulados otimizando o ambiente de trabalho. (5S)",exp:"Avalia organização e padronização."},
+
+{q:"Todos os novos projetos passam pelas fases de planejamento, ação e verificação, sendo possível fazer modificações caso seja encontrada uma falha no processo. (PDCA)",exp:"Verifica o ciclo de melhoria contínua."},
+
+{q:"Toda melhoria de processo é padronizada e documentada e todas as informações importantes para o processo produtivo estão disponíveis e devidamente atualizadas (Padronização e Gestão Visual)",exp:"Avalia gestão visual e padronização de informações."},
+
+{q:"As máquinas e equipamentos são vistoriados periodicamente evitando desgaste ou sua inutilização, garantido assim a mesma qualidade do produto. (TPM)",exp:"Previne falhas e garante qualidade."}
+
+]},
+
+{nome:"Grupo 2: Cadeia de Valor",peso:2,perguntas:[
+
+{q:"O tamanho do lote produzido é dimensionado com base na demanda. (Produção nivelada)",exp:"Evita excesso de produção e desperdício."},
+
+{q:"O sistema de produção é puxado, ou seja, algo só será produzido se houver um pedido de compra. (Produção puxada)",exp:"Produção alinhada à demanda real."},
+
+{q:"Há um fluxo de produção contínuo, ou seja, cada parte necessária para a montagem do produto final é entregue na hora certa na linha de produção. (JIT)",exp:"Entrega pontual de peças e componentes."},
+
+{q:"A produção é balanceada, ou seja, ela sempre está limitada ao máximo possível, evitando a sobrecarga de alguma estação de trabalho. (Takt-time)",exp:"Evita gargalos e sobrecarga."},
+
+{q:"A cadeia de valor está mapeada identificando seus gargalos e pontos de melhoria. (VSM)",exp:"Processos críticos identificados e monitorados."}
+
+]},
+
+{nome:"Grupo 3: Perspectiva do Funcionário",peso:3,perguntas:[
+
+{q:"Os funcionários são incentivados a proporem melhorias dentro das áreas em que trabalham. (Autonomia)",exp:"Engajamento e participação ativa."},
+
+{q:"Os funcionários são reconhecidos pelas propostas de melhoria e sua devida implementação. (Motivação)",exp:"Avalia motivação e reconhecimento."},
+
+{q:"Os funcionários se reúnem periodicamente para analisar os resultados obtidos. (Trabalho em equipe)",exp:"Alinha equipes e promove feedbacks."},
+
+{q:"A empresa capacita seus fornecedores, revendedores e colaboradores para que todos façam parte no processo de melhoria. (Kaizen)",exp:"Envolvimento de todos na melhoria contínua."},
+
+{q:"A liderança indica quais são as diretrizes das mudanças e apoia seus colaboradores nas melhorias propostas por eles. (Liderança)",exp:"Clareza e suporte da liderança."}
+
+]},
+
+{nome:"Grupo 4: Lean Digital",peso:4,perguntas:[
+
+{q:"Os processos são digitalizados e os dados podem ser obtidos em tempo real. (Transparência)",exp:"Decisões rápidas baseadas em dados."},
+
+{q:"Trabalhos digitalizados que possuem processos semelhantes são modularizados, evitando a criação de novas cadeias de processos. (Modularização)",exp:"Evita duplicação e facilita ajustes."},
+
+{q:"Estações de trabalhos ociosas puxam novos pedidos de produção. A ociosidade é medida através de sensores. (Flexibilidade)",exp:"Flexibilidade da produção e monitoramento."},
+
+{q:"Os dados gerados ao longo dos processos são utilizados para agendar manutenções preventivas, evitando avarias ou inutilização de máquinas e equipamentos. (Manutenção Preventiva)",exp:"Previne falhas inesperadas."},
+
+{q:"Falhas na qualidade do produto podem ser identificadas através dos dados, identificando sua causa raiz. (Rastreabilidade)",exp:"Identificação rápida de problemas."}
+
+]},
+
+{nome:"Grupo 5: Lean 4.0",peso:5,perguntas:[
+
+{q:"Os dados gerados ao longo dos processos são utilizados para otimização automática da cadeia. (Machine learning)",exp:"Ajustes automáticos e redução de desperdício."},
+
+{q:"Sistemas de algoritmos traçam caminhos alternativos de produção caso haja alguma falha no produto. (Big data/Analytics)",exp:"Minimiza falhas e aumenta eficiência."},
+
+{q:"Sistemas de veículos automatizados se encarregam de levar o material necessário até a estação de trabalho ociosa. (Automação)",exp:"Reduz erros e aumenta velocidade."},
+
+{q:"Os produtos produzidos estão conectados à rede, levando a novos desenvolvimentos e modelos de negócios em serviços, estendendo o relacionamento com o cliente para além da venda. (Integração vertical)",exp:"Criação de novos serviços e valor para o cliente."},
+
+{q:"A fábrica está conectada ao sistema de TI do fornecedor, o que garante abastecimento contínuo e automático de matéria prima. (Integração horizontal)",exp:"Garante fornecimento contínuo."}
+
+]}
+
+];
+
+
+function gerarQuestionario(){
+
+const form=document.getElementById('leanForm');
+
+grupos.forEach((g,gi)=>{
+
+const div=document.createElement('div');
+
+div.className='grupo';
+
+div.innerHTML=`<h3>${g.nome}</h3>`;
+
+g.perguntas.forEach((p,pi)=>{
+
+const idx=gi*5+pi;
+
+div.innerHTML+=`
+<div class="pergunta">
+<p>${p.q}?</p>
+
+<div class="opcoes">
+<label><input type="radio" name="q${idx}" value="1" required>1</label>
+<label><input type="radio" name="q${idx}" value="2">2</label>
+<label><input type="radio" name="q${idx}" value="3">3</label>
+<label><input type="radio" name="q${idx}" value="4">4</label>
+<label><input type="radio" name="q${idx}" value="5">5</label>
+</div>
+
+<div class="explicacao">${p.exp}</div>
+
+</div>`;
+
+});
+
+form.appendChild(div);
+
+});
+
+}
+
+
+function finalizarQuestionario(){
+
+const form=document.getElementById('leanForm');
+
+if(!form.checkValidity()){alert("Responda todas as perguntas");return;}
+
+const respostas=[];
+
+for(let i=0;i<25;i++){
+
+respostas.push(parseInt(document.querySelector(`input[name=q${i}]:checked`).value));
+
+}
+
+sessionStorage.setItem('respostas',JSON.stringify(respostas));
+sessionStorage.setItem('empresaInfo',JSON.stringify(empresaInfo));
+
+document.getElementById('questionarioSection').classList.add('hidden');
+document.getElementById('relatorioSection').classList.remove('hidden');
+
+gerarRelatorio();
+
+}
+
+
+function gerarRelatorio(){
+
+const container=document.getElementById('relatorioContainer');
+
+container.innerHTML='';
+
+const respostas=JSON.parse(sessionStorage.getItem('respostas'));
+const empresa=JSON.parse(sessionStorage.getItem('empresaInfo'));
+
+container.innerHTML+=`<h2>${empresa.nome} | ${empresa.cnpj} | ${empresa.responsavel}</h2>`;
+
+
+container.innerHTML+=`
+
+<h3>Significado das Cores</h3>
+
+<table>
+<tr><th>Cor</th><th>Significado</th></tr>
+<tr><td style="background:#ffcccc">Vermelho</td><td>Baixo desempenho</td></tr>
+<tr><td style="background:#fff3cd">Amarelo</td><td>Desempenho médio</td></tr>
+<tr><td style="background:#d4edda">Verde</td><td>Bom desempenho</td></tr>
+</table>
+
+<h3>Classificação de Maturidade</h3>
+
+<p><b>Acima da Média:</b> empresas que aplicam práticas Lean de forma consistente, com processos estruturados e oportunidades de evolução.</p>
+
+`;
+
+grupos.forEach((gr,i)=>{
+
+container.innerHTML+=`<h3>${gr.nome}</h3>`;
+
+gr.perguntas.forEach((p,pi)=>{
+
+const nota=respostas[i*5+pi];
+
+let classe='';
+let recomendacao='';
+
+if(nota<=2){classe='vermelho'; recomendacao="Melhoria necessária: implementar práticas Lean estruturadas.";}
+else if(nota==3){classe='amarelo'; recomendacao="Processo intermediário: existem oportunidades de melhoria.";}
+else{classe='verde'; recomendacao="Bom nível de maturidade: manter melhoria contínua.";}
+
+container.innerHTML+=`
+<div class="${classe}">
+<b>${p.q}</b><br>
+Resposta: ${nota}<br>
+${recomendacao}
+</div>
+`;
+
+});
+
+});
+
+let tabela='<h3>Análise Estratégica Final por Grupo</h3><table><tr><th>Grupo</th><th>Média</th></tr>';
+
+grupos.forEach((gr,i)=>{
+
+let soma=0;
+
+gr.perguntas.forEach((p,pi)=>{
+
+soma+=respostas[i*5+pi];
+
+});
+
+const media=(soma/5).toFixed(2);
+
+tabela+=`<tr><td>${gr.nome}</td><td>${media}</td></tr>`;
+
+});
+
+tabela+='</table>';
+
+container.innerHTML+=tabela;
+
+}
+
+
+function baixarPDF(){
+
+const elemento = document.getElementById('relatorioContainer');
+
+html2canvas(elemento,{scale:2}).then(canvas=>{
+
+const imgData = canvas.toDataURL('image/png');
+
+const pdf = new jspdf.jsPDF('p','mm','a4');
+
+const pageWidth = 210;
+const pageHeight = 297;
+
+const imgWidth = pageWidth;
+const imgHeight = canvas.height * imgWidth / canvas.width;
+
+let heightLeft = imgHeight;
+let position = 0;
+
+pdf.addImage(imgData,'PNG',0,position,imgWidth,imgHeight);
+heightLeft -= pageHeight;
+
+while(heightLeft > 0){
+
+position = heightLeft - imgHeight;
+
+pdf.addPage();
+pdf.addImage(imgData,'PNG',0,position,imgWidth,imgHeight);
+
+heightLeft -= pageHeight;
+
+}
+
+pdf.save(`Relatorio_Lean_${empresaInfo.nome}.pdf`);
+
+});
+
+}
+
+
+
+function baixarTXT(){
+
+const respostas=JSON.parse(sessionStorage.getItem('respostas'));
+const empresa=JSON.parse(sessionStorage.getItem('empresaInfo'));
+
+let texto=`Relatório Lean 4.0\n\n`;
+
+texto+=`Empresa: ${empresa.nome}\n`;
+texto+=`CNPJ: ${empresa.cnpj}\n`;
+texto+=`Responsável: ${empresa.responsavel}\n\n`;
+
+grupos.forEach((gr,i)=>{
+
+texto+=`${gr.nome}\n`;
+
+gr.perguntas.forEach((p,pi)=>{
+
+texto+=`${p.q}\n`;
+texto+=`Resposta: ${respostas[i*5+pi]}\n\n`;
+
+});
+
+});
+
+const blob=new Blob([texto],{type:'text/plain'});
+
+const link=document.createElement('a');
+
+link.href=URL.createObjectURL(blob);
+
+link.download=`Relatorio_Lean_${empresa.nome}.txt`;
+
+link.click();
+
+}
+
+</script>
+
+</body>
+</html>
